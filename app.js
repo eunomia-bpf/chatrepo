@@ -9,6 +9,7 @@ var config=require('./src/config.js');
 const { createTrace, parseDebugFlag } = require('./src/debug.js');
 const { buildAnswerPrompt } = require('./src/prompt.js');
 const { welcomeBody } = require('./src/welcome.js');
+const { docsgptConfig, askDocsGPT } = require('./src/docsgpt.js');
 
 
 module.exports = (app) => {
@@ -87,6 +88,21 @@ module.exports = (app) => {
       const parsed = parseDebugFlag(context.payload.comment.body.substring(config.botName.length));
       const trace = createTrace({ inComment: parsed.debug });
       trace.add("query", parsed.question);
+
+      const docsgpt = docsgptConfig();
+      if (docsgpt) {
+        try {
+          const answer = await askDocsGPT(parsed.question, docsgpt, trace);
+          return context.octokit.issues.createComment(
+              context.issue({ body: answer + trace.render() })
+          );
+        } catch (err) {
+          // Fall back to the GitHub code search path below.
+          console.log(`DocsGPT unavailable, using GitHub search: ${err.message}`);
+          trace.add("DocsGPT error", err.message);
+        }
+      }
+
       await readmeAndKeyword(context,app,parsed.question,trace);
 
       //getKeyWords(context,app,readme);
