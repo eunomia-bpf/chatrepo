@@ -8,6 +8,7 @@ var request = require('sync-request');
 var config=require('./src/config.js');
 const { createTrace, parseDebugFlag } = require('./src/debug.js');
 const { buildAnswerPrompt } = require('./src/prompt.js');
+const { welcomeBody } = require('./src/welcome.js');
 
 
 module.exports = (app) => {
@@ -16,9 +17,19 @@ module.exports = (app) => {
   config.chatGPTKey=process.env.GPT_KEY;
 
   app.on("issues.opened", async (context) => {
-    return context.octokit.issues.createComment(
-        context.issue({ body: "Hello, I am CharRepo🤖️. What can I do for you?\n If you want me to answer questions about this repo, please use：/chatrepo [you question]." })
-    );
+    const { owner, repo } = context.repo();
+    const openai = config.chatGPTKey
+      ? new OpenAIApi(new Configuration({ apiKey: config.chatGPTKey }))
+      : null;
+    const body = await welcomeBody({
+      octokit: context.octokit,
+      owner,
+      repo,
+      openai,
+      botName: config.botName,
+      trace: createTrace(),
+    });
+    return context.octokit.issues.createComment(context.issue({ body }));
   });
 
 
