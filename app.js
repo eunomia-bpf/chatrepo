@@ -7,6 +7,7 @@ const { Configuration, OpenAIApi } = require("openai");
 var request = require('sync-request');
 var config=require('./src/config.js');
 const { createTrace, parseDebugFlag } = require('./src/debug.js');
+const { buildAnswerPrompt } = require('./src/prompt.js');
 
 
 module.exports = (app) => {
@@ -264,27 +265,8 @@ async function search(context,app,keyword_raw,full_name,msg,trace){
     return { name: item.name, path: item.path, url: item.html_url };
   }));
 
-  var prompt="";
-  prompt+="Github search results\n";
-  prompt+="Found "+body.items.length+" results\n\n";
-
-  for(var i=0;i<body.items.length;i++){
-    var item=body.items[i];
-    // f"[{j + 1}] Name: {item['name']}" + f" Path: {item['path']}" + f" URL: {item['html_url']}"
-    // f"[{j + 1}] Title: {item['title']}" + f" URL: {item['html_url']}"
-
-    if(item.hasOwnProperty("name")){
-      prompt+="["+i+1+"] Name:"+item.name+" Path:"+item.path+" URL:"+item.html_url+"\n";
-    }
-    else{
-      prompt+="["+i+1+"] Title:"+item.title+" URL:"+item.html_url+"\n";
-    }
-
-
-  }
-
-  prompt+="\n";
-  prompt+="Instructions: Using the provided Github Code search results, write a comprehensive reply to the given query. Make sure to cite results using [[number](URL)] notation after the reference. If the provided search results refer to multiple subjects with the same name, write separate answers for each subject.\n"
+  // The last message is the user's question.
+  var prompt=buildAnswerPrompt(body.items, msg[msg.length-1].content);
 
   console.log(prompt);
   await getOutput(context,app,prompt,msg,trace);
