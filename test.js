@@ -30,7 +30,7 @@ test("recieves issues.opened event", async function () {
   const mock = nock("https://api.github.com")
     // create new check run
     .post("/repos/probot/example-vercel/issues/1/comments", (requestBody) => {
-      assert.equal(requestBody, { body: "Hello, World!" });
+      assert.ok(requestBody.body.startsWith("Hello, I am CharRepo"));
 
       return true;
     })

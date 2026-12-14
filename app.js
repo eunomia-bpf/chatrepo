@@ -6,6 +6,7 @@ const { Configuration, OpenAIApi } = require("openai");
 // const request = require('request');
 var request = require('sync-request');
 var config=require('./src/config.js');
+const { createTrace, parseDebugFlag } = require('./src/debug.js');
 
 
 module.exports = (app) => {
@@ -71,7 +72,10 @@ module.exports = (app) => {
     if(context.payload.comment.body.startsWith(config.botName)){
 
       console.log(context.payload.comment.body);
-      await readmeAndKeyword(context,app);
+      const parsed = parseDebugFlag(context.payload.comment.body.substring(config.botName.length));
+      const trace = createTrace({ inComment: parsed.debug });
+      trace.add("query", parsed.question);
+      await readmeAndKeyword(context,app,parsed.question,trace);
 
       //getKeyWords(context,app,readme);
 
@@ -82,7 +86,7 @@ module.exports = (app) => {
 
 };
 
-async function readmeAndKeyword(context,app){
+async function readmeAndKeyword(context,app,question,trace){
 
   var repo_name=context.payload.repository.name;
   var full_name=context.payload.repository.full_name;
@@ -111,10 +115,11 @@ async function readmeAndKeyword(context,app){
   for (let i = 0; i <readme.length ; i+=1000) {
     readme_slice.push(readme.slice(i,i+1000))
   }
+  trace.add("README slice sent to the model", readme_slice[0] || "");
 
   //return readme_slice
 
-  await getKeyWords(context,app,readme_slice);
+  await getKeyWords(context,app,readme_slice,question,trace);
 
   // let p = new Promise((resolve, reject) => {
   //   request(url, { json: true , headers:{'User-Agent': 'request'} }, (err, res, body) => {
@@ -155,16 +160,15 @@ async function readmeAndKeyword(context,app){
 }
 
 
-async function getKeyWords(context,app,readme){
+async function getKeyWords(context,app,readme,question,trace){
   //app.log.info("Readme:"+readme);
 
   var readme_prompts=config.readme_prompts;
   var key_word_promts=config.key_word_promts;
 
-  var question=context.payload.comment.body;
   var full_name=context.payload.repository.full_name;
 
-  app.log.info(question.substring( config.botName.length ));
+  app.log.info(question);
 
   const configuration = new Configuration({
     apiKey: config.chatGPTKey,
@@ -197,7 +201,7 @@ async function getKeyWords(context,app,readme){
     );
   }
   msg.push(
-      {"role": "user", "content": question.substring( config.botName.length )}
+      {"role": "user", "content": question}
   );
 
   // 获取关键词，返回
@@ -208,6 +212,7 @@ async function getKeyWords(context,app,readme){
   //    max_tokens: 1000
   // });
 
+  trace.add("keyword request (gpt-3.5-turbo messages)", msg);
   console.log("Get key Words......")
   //app.log.info(msg);
   const completion = await openai.createChatCompletion({
@@ -217,11 +222,14 @@ async function getKeyWords(context,app,readme){
   console.log("Request GPT sueecsed: ");
   console.log(completion);
 
+  trace.add("keyword response", completion.data.choices[0].message.content);
+
   await search(context,
       app,
       completion.data.choices[0].message.content,
       full_name,
-      msg);
+      msg,
+      trace);
 
   //app.log.info("======");
   // app.log.info(completion);
@@ -231,7 +239,7 @@ async function getKeyWords(context,app,readme){
 
 }
 
-async function search(context,app,keyword_raw,full_name,msg){
+async function search(context,app,keyword_raw,full_name,msg,trace){
   console.log("keywords:"+keyword_raw);
 
   // 修正keyword的格式
@@ -249,8 +257,12 @@ async function search(context,app,keyword_raw,full_name,msg){
     },
   });
   console.log("Github Research succeed");
+  trace.add("GitHub code search URL", url);
 
   var body = JSON.parse(res_raw.getBody('utf8'));
+  trace.add("GitHub code search results", body.items.map(function (item) {
+    return { name: item.name, path: item.path, url: item.html_url };
+  }));
 
   var prompt="";
   prompt+="Github search results\n";
@@ -275,7 +287,7 @@ async function search(context,app,keyword_raw,full_name,msg){
   prompt+="Instructions: Using the provided Github Code search results, write a comprehensive reply to the given query. Make sure to cite results using [[number](URL)] notation after the reference. If the provided search results refer to multiple subjects with the same name, write separate answers for each subject.\n"
 
   console.log(prompt);
-  await getOutput(context,app,prompt,msg);
+  await getOutput(context,app,prompt,msg,trace);
 
 
   // request(url, { json: true , headers:{'User-Agent': 'request','Accept': 'application/vnd.github.text-match+json'} }, (err, res, body) => {
@@ -311,7 +323,7 @@ async function search(context,app,keyword_raw,full_name,msg){
 
 }
 
-async function getOutput(context,app,prompt,msg){
+async function getOutput(context,app,prompt,msg,trace){
 
 
   const configuration = new Configuration({
@@ -338,13 +350,15 @@ async function getOutput(context,app,prompt,msg){
     max_tokens: 1000
   });
 
+  trace.add("answer request (text-davinci-003 prompt)", prompt);
   console.log(completion.data.choices[0].text);
+  trace.add("answer response", completion.data.choices[0].text);
 
   const issueComment = context.issue({
-    body: completion.data.choices[0].text,
+    body: completion.data.choices[0].text + trace.render(),
   });
 
-  context.octokit.issues.createComment(issueComment);
+  return context.octokit.issues.createComment(issueComment);
 
 
 }
