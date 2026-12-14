@@ -77,6 +77,10 @@ https://github.com/settings/apps/[your app name]/installations
         询问charrepo仓库相关问题
 ```
 
+调试：在问题前加 `/debug`（例如 `/chatrepo /debug 如何安装？`），回答末尾会附上一个折叠的调试记录，包含问题、发给模型的提示、GitHub 搜索的 URL 和结果，以及模型的输出。设置环境变量 `CHATREPO_DEBUG=1` 后，每个问题的调试记录都会写到服务端日志。已知的密钥（`GPT_KEY` 等）会被替换掉，不会出现在记录里。
+
+Debugging: start a question with `/debug` (for example `/chatrepo /debug how do I install this?`) to get a collapsed trace under the answer with the question, the prompts sent to the model, the GitHub search URL and results, and the model output. Set `CHATREPO_DEBUG=1` to write the trace of every question to the server log. Known secrets (`GPT_KEY` and the app keys) are masked.
+
 ## 3) 开发者模式
 
 开发过程中，不需要每次都进行部署，可以搭建一个本地开发环境：
