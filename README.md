@@ -77,6 +77,10 @@ https://github.com/settings/apps/[your app name]/installations
         询问charrepo仓库相关问题
 ```
 
+新 issue：ChatRepo 的欢迎评论会根据仓库 README 的开头（前 3000 个字符）推荐三个可以直接提问的问题。没有配置 `GPT_KEY`、仓库没有 README 或模型调用出错时，只发原来的欢迎语。
+
+New issues: the welcome comment suggests three ready-to-ask `/chatrepo` questions generated from the start of the repository README (first 3000 characters). Without `GPT_KEY`, without a README, or on a model error, it posts the plain welcome text.
+
 调试：在问题前加 `/debug`（例如 `/chatrepo /debug 如何安装？`），回答末尾会附上一个折叠的调试记录，包含问题、发给模型的提示、GitHub 搜索的 URL 和结果，以及模型的输出。设置环境变量 `CHATREPO_DEBUG=1` 后，每个问题的调试记录都会写到服务端日志。已知的密钥（`GPT_KEY` 等）会被替换掉，不会出现在记录里。
 
 Debugging: start a question with `/debug` (for example `/chatrepo /debug how do I install this?`) to get a collapsed trace under the answer with the question, the prompts sent to the model, the GitHub search URL and results, and the model output. Set `CHATREPO_DEBUG=1` to write the trace of every question to the server log. Known secrets (`GPT_KEY` and the app keys) are masked.
