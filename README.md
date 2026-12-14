@@ -77,6 +77,10 @@ https://github.com/settings/apps/[your app name]/installations
         询问charrepo仓库相关问题
 ```
 
+DocsGPT（可选）：设置 `DOCSGPT_API_URL` 为一个 [DocsGPT](https://github.com/arc53/DocsGPT) 实例的地址（例如 `http://localhost:7091` 或 `https://gptcloud.arc53.com`）后，`/chatrepo` 的问题会发到它的 `POST /api/answer`，由 DocsGPT 在已索引的文档和代码里检索并回答，回答后附上来源。`DOCSGPT_API_KEY` 可选，是 DocsGPT agent 的 API key，用来选择该 agent 的文档源、提示词和模型。DocsGPT 出错时退回到原来的 GitHub 搜索流程。未设置 `DOCSGPT_API_URL` 时行为不变。
+
+DocsGPT (optional): set `DOCSGPT_API_URL` to the base URL of a [DocsGPT](https://github.com/arc53/DocsGPT) instance (for example `http://localhost:7091` or `https://gptcloud.arc53.com`) to answer `/chatrepo` questions through its `POST /api/answer` endpoint, which retrieves from the documents and code indexed there; the answer lists its sources. `DOCSGPT_API_KEY` (optional) is a DocsGPT agent API key and selects that agent's sources, prompt and model. On a DocsGPT error the question falls back to the GitHub search path. Without `DOCSGPT_API_URL`, nothing changes.
+
 新 issue：ChatRepo 的欢迎评论会根据仓库 README 的开头（前 3000 个字符）推荐三个可以直接提问的问题。没有配置 `GPT_KEY`、仓库没有 README 或模型调用出错时，只发原来的欢迎语。
 
 New issues: the welcome comment suggests three ready-to-ask `/chatrepo` questions generated from the start of the repository README (first 3000 characters). Without `GPT_KEY`, without a README, or on a model error, it posts the plain welcome text.
